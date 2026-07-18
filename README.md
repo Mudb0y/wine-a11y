@@ -64,7 +64,7 @@ module. In your `flake.nix`:
 
 ```nix
 inputs.wine-a11y = {
-  url = "github:YOURNAME/wine-a11y"; # or a local path while testing
+  url = "github:Mudb0y/wine-a11y";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 ```
