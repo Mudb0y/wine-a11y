@@ -1,0 +1,78 @@
+Autostart the wine-a11y stack in every prefix so Windows apps are
+accessible: self-voicing apps and games speak through the NVDA controller
+endpoint (with their own unmodified nvdaControllerClient.dll), and generic
+GUIs are screen-read — both through prism -> Orca/speech-dispatcher.
+
+Registered as an auto-start Wine *service* rather than a CurrentVersion\Run
+entry: the Run key is processed only by wineboot (prefix init/update or an
+explicit `wineboot`), so a plain `wine game.exe` on an already-initialised
+prefix never started it. services.exe starts auto-start services on every
+prefix boot, including bare app launches, so it comes up for every app
+(verified: reachable within ~20s of a cold boot and stays up). The
+SPSVCINST_STARTSERVICE flag (0x800) also starts it during the wine.inf
+install, covering the very first boot.
+
+wine-a11y is a winelib exe, which services.exe can't exec directly, so
+ServiceBinary is the unix shell launcher (wine-a11y is in
+environment.systemPackages, on the stable /run/current-system path — no
+nix-store reference baked into the prefix, survives generation switches).
+That indirection means the SCM control handshake can't complete, so
+services.exe marks the service "not running" but leaves the process alive
+and serving. If the launcher is absent (foreign distro, rolled-back
+generation) the service simply fails to start and apps get no speech.
+
+Added to every [DefaultInstall*.Services] section (mirroring Wine's own
+services) so new-wow64, 64- and 32-bit prefixes all get it, and wineboot
+re-applies on prefix update.
+
+diff --git a/loader/wine.inf.in b/loader/wine.inf.in
+index 80a4a06..2e5dd18 100644
+--- a/loader/wine.inf.in
++++ b/loader/wine.inf.in
+@@ -152,6 +152,7 @@ AddService=Winmgmt,0,WinmgmtService
+ AddService=wuauserv,0,wuauService
+ AddService=NDIS,0x800,NDISService
+ AddService=nsiproxy,0x800,NsiProxyService
++AddService=WineA11y,0x800,WineA11yService
+
+ [DefaultInstall.ntx86.Services]
+ AddService=BITS,0,BITSService
+@@ -172,6 +173,7 @@ AddService=Winmgmt,0,WinmgmtService
+ AddService=wuauserv,0,wuauService
+ AddService=NDIS,0x800,NDISService
+ AddService=nsiproxy,0x800,NsiProxyService
++AddService=WineA11y,0x800,WineA11yService
+
+ [DefaultInstall.ntamd64.Services]
+ AddService=BITS,0,BITSService
+@@ -192,6 +194,7 @@ AddService=Winmgmt,0,WinmgmtService
+ AddService=wuauserv,0,wuauService
+ AddService=NDIS,0x800,NDISService
+ AddService=nsiproxy,0x800,NsiProxyService
++AddService=WineA11y,0x800,WineA11yService
+
+ [DefaultInstall.ntarm64.Services]
+ AddService=BITS,0,BITSService
+@@ -212,6 +215,7 @@ AddService=Winmgmt,0,WinmgmtService
+ AddService=wuauserv,0,wuauService
+ AddService=NDIS,0x800,NDISService
+ AddService=nsiproxy,0x800,NsiProxyService
++AddService=WineA11y,0x800,WineA11yService
+
+ [Strings]
+ MciExtStr="Software\Microsoft\Windows NT\CurrentVersion\MCI Extensions"
+@@ -886,6 +890,14 @@ system.ini, drivers32,,"; vidc.IV32=ir32_32.dll"
+ win.ini, mail,,"mapi=1"
+ win.ini, fonts,,"dummy=0"
+
++[WineA11yService]
++Description="Wine accessibility: NVDA controller endpoint + screen reader, speaking through prism to Orca or speech-dispatcher"
++DisplayName="Wine accessibility"
++ServiceBinary="Z:\run\current-system\sw\bin\wine-a11y-launcher"
++ServiceType=16
++StartType=2
++ErrorControl=1
++
+ [BITSService]
+ AddReg=BITSServiceKeys
+ Description="BITS Service"
