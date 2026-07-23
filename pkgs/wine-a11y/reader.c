@@ -867,6 +867,11 @@ int a11y_reader_run(void)
     kbd = SetWindowsHookExW(WH_KEYBOARD_LL, kbd_proc, GetModuleHandleW(NULL), 0);
     if (!kbd)
         fprintf(stderr, "wine-a11y: no keyboard hook, typing echo off\n");
+    /* Own the NVDA marker window on this thread, so the loop below pumps it.
+     * Lets Tolk-style detectors (FindWindowW) see NVDA as present. */
+    if (!a11y_nvda_window_create())
+        fprintf(stderr, "wine-a11y: no NVDA marker window; "
+                        "screen-reader detection may fail\n");
     fprintf(stderr, "wine-a11y: reading prefix (pid %lu)\n",
             (unsigned long)own_pid);
     speak(L"wine accessibility on");

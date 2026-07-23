@@ -411,3 +411,42 @@ int a11y_rpc_start(void)
     }
     return 1;
 }
+
+/* Serving the controller endpoint isn't enough to look like NVDA. Screen-reader
+ * abstraction libraries (Tolk, AccessibleOutput, ...) decide NVDA is present by
+ * FIRST calling FindWindowW(L"wxWindowClassNR", L"NVDA") -- NVDA's own GUI is a
+ * wxPython frame with exactly that class and title -- and only then talking to
+ * nvdaControllerClient. With no such window they report "no screen reader", and
+ * apps that assume one is always there crash: Reddit for Blind's WPF startup
+ * does Tolk.DetectScreenReader().ToLower(), so a null detection throws a
+ * NullReferenceException before the main window even opens.
+ *
+ * A hidden top-level window carrying NVDA's class and title makes that probe
+ * succeed. It must be genuinely top-level (FindWindowW skips message-only
+ * windows), but never shown, so it stays invisible. Nothing ever posts to it --
+ * detectors only locate it and then speak over RPC -- so DefWindowProcW is a
+ * sufficient window procedure. Created on the reader's thread so its message
+ * loop owns and pumps it. */
+int a11y_nvda_window_create(void)
+{
+    static const WCHAR cls[] = L"wxWindowClassNR";
+    static const WCHAR title[] = L"NVDA";
+    WNDCLASSW wc;
+    HWND hwnd;
+
+    memset(&wc, 0, sizeof(wc));
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.lpszClassName = cls;
+    /* A duplicate-class error is harmless; only the window itself matters. */
+    RegisterClassW(&wc);
+
+    hwnd = CreateWindowExW(0, cls, title, WS_OVERLAPPEDWINDOW,
+                           0, 0, 0, 0, NULL, NULL, wc.hInstance, NULL);
+    if (!hwnd) {
+        fprintf(stderr, "wine-a11y: NVDA marker window failed: %lu\n",
+                (unsigned long)GetLastError());
+        return 0;
+    }
+    return 1;
+}

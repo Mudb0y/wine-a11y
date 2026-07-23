@@ -24,6 +24,13 @@ void a11y_speak_utf8(const char *utf8, int interrupt);
  * could not be claimed (screen reader still runs). */
 int a11y_rpc_start(void);
 
+/* Create the hidden top-level window that makes NVDA-detecting libraries
+ * (Tolk et al., which FindWindowW(L"wxWindowClassNR", L"NVDA") before trusting
+ * the controller endpoint) conclude NVDA is running. Returns 1 on success, 0
+ * if the window could not be created. Call it from the thread that pumps
+ * messages (the reader). */
+int a11y_nvda_window_create(void);
+
 /* Screen reader (reader.c). Installs the hooks and runs the message loop on
  * the calling thread; blocks until the process exits. */
 int a11y_reader_run(void);
